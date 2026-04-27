@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIMGUD — Sistem Manajemen Gudang</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg:#0a0e1a; --surface:#111827; --surface2:#1a2235; --border:#1e2d45;
+    --accent:#00d4aa; --accent2:#4f8ef7; --warn:#f59e0b; --danger:#ef4444;
+    --success:#10b981; --text:#e2e8f0; --muted:#64748b; --light:#94a3b8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+  /* ── Sidebar ── */
+  #sidebar{position:fixed;left:0;top:0;bottom:0;width:230px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:100;transition:transform .3s;}
+  .logo{padding:24px 20px 20px;border-bottom:1px solid var(--border);}
+  .logo-text{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--accent);letter-spacing:-0.5px;}
+  .logo-sub{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:2px;margin-top:2px;}
+  nav{flex:1;padding:12px 0;overflow-y:auto;}
+  .nav-section{padding:8px 20px 4px;font-size:9px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:2px;}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 20px;cursor:pointer;color:var(--light);font-size:13px;font-weight:400;transition:all .15s;border-left:2px solid transparent;user-select:none;}
+  .nav-item:hover{color:var(--text);background:var(--surface2);}
+  .nav-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(0,212,170,0.06);font-weight:500;}
+  .nav-icon{font-size:15px;width:18px;text-align:center;}
+  .sidebar-footer{padding:16px 20px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);}
+
+  /* ── Main ── */
+  #main{margin-left:230px;min-height:100vh;display:flex;flex-direction:column;}
+  header{position:sticky;top:0;z-index:50;background:rgba(10,14,26,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:14px 32px;display:flex;align-items:center;justify-content:space-between;}
+  .page-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--text);}
+  .header-right{display:flex;align-items:center;gap:12px;}
+  .badge-live{display:flex;align-items:center;gap:6px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3);padding:4px 10px;border-radius:20px;font-size:11px;color:var(--success);font-family:'DM Mono',monospace;}
+  .dot-live{width:6px;height:6px;border-radius:50%;background:var(--success);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+  /* ── Page ── */
+  .page{display:none;padding:28px 32px;}
+  .page.active{display:block;animation:fadeIn .2s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+  /* ── KPI ── */
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px;}
+  .kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;transition:border-color .2s;}
+  .kpi-card:hover{border-color:var(--accent);}
+  .kpi-card::before{content:'';position:absolute;top:0;right:0;width:80px;height:80px;border-radius:0 12px 0 80px;opacity:.08;}
+  .kpi-card.green::before{background:var(--success);}
+  .kpi-card.blue::before{background:var(--accent2);}
+  .kpi-card.yellow::before{background:var(--warn);}
+  .kpi-card.red::before{background:var(--danger);}
+  .kpi-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+  .kpi-value{font-family:'Syne',sans-serif;font-size:32px;font-weight:800;line-height:1;}
+  .kpi-card.green .kpi-value{color:var(--success);}
+  .kpi-card.blue .kpi-value{color:var(--accent2);}
+  .kpi-card.yellow .kpi-value{color:var(--warn);}
+  .kpi-card.red .kpi-value{color:var(--danger);}
+  .kpi-sub{font-size:11px;color:var(--muted);margin-top:6px;}
+
+  /* ── Charts ── */
+  .charts-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;}
+  .card-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--text);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;}
+  .card-tag{font-size:10px;font-family:'DM Mono',monospace;padding:3px 8px;border-radius:4px;background:var(--surface2);color:var(--muted);font-weight:400;}
+  .bar-chart{display:flex;flex-direction:column;gap:10px;}
+  .bar-row{display:flex;align-items:center;gap:10px;}
+  .bar-label{font-size:11px;color:var(--light);width:160px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bar-track{flex:1;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;}
+  .bar-fill{height:100%;border-radius:4px;transition:width 1s ease;}
+  .bar-val{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);width:40px;text-align:right;}
+  .donut-wrap{display:flex;align-items:center;gap:20px;}
+  svg.donut{flex-shrink:0;}
+  .donut-legend{flex:1;display:flex;flex-direction:column;gap:8px;}
+  .legend-item{display:flex;align-items:center;gap:8px;font-size:12px;}
+  .legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .legend-name{flex:1;color:var(--light);}
+  .legend-val{font-family:'DM Mono',monospace;color:var(--text);font-size:11px;}
+
+  /* ── Table ── */
+  .table-controls{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+  .search-box{flex:1;min-width:200px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 14px;color:var(--text);font-size:13px;outline:none;transition:border-color .2s;font-family:'Inter',sans-serif;}
+  .search-box:focus{border-color:var(--accent);}
+  .search-box::placeholder{color:var(--muted);}
+  select.filter-sel{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:12px;outline:none;cursor:pointer;font-family:'Inter',sans-serif;}
+  select.filter-sel:focus{border-color:var(--accent);}
+  .tbl-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  thead th{padding:10px 14px;text-align:left;color:var(--muted);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;background:var(--surface2);border-bottom:1px solid var(--border);white-space:nowrap;}
+  tbody tr{border-bottom:1px solid rgba(30,45,69,0.5);transition:background .1s;}
+  tbody tr:hover{background:var(--surface2);}
+  tbody td{padding:10px 14px;color:var(--text);}
+  .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-family:'DM Mono',monospace;font-weight:500;}
+  .badge-green{background:rgba(16,185,129,.15);color:var(--success);}
+  .badge-red{background:rgba(239,68,68,.15);color:var(--danger);}
+  .badge-yellow{background:rgba(245,158,11,.15);color:var(--warn);}
+  .badge-blue{background:rgba(79,142,247,.15);color:var(--accent2);}
+  .badge-gray{background:rgba(100,116,139,.15);color:var(--muted);}
+  .pagination{display:flex;align-items:center;gap:6px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap;}
+  .pg-btn{background:var(--surface2);border:1px solid var(--border);color:var(--light);padding:5px 10px;border-radius:6px;cursor:pointer;font-size:12px;transition:all .15s;}
+  .pg-btn:hover,.pg-btn.active{background:var(--accent);color:#000;border-color:var(--accent);}
+  .pg-btn:disabled{opacity:.3;cursor:default;}
+  .pg-info{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;}
+
+  /* ── Alert list ── */
+  .alert-list{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;}
+  .alert-item{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface2);border-radius:8px;border-left:3px solid;font-size:12px;}
+  .alert-item.danger{border-color:var(--danger);}
+  .alert-item.warn{border-color:var(--warn);}
+  .alert-name{flex:1;color:var(--text);}
+  .alert-stock{font-family:'DM Mono',monospace;font-size:11px;}
+  .alert-item.danger .alert-stock{color:var(--danger);}
+  .alert-item.warn .alert-stock{color:var(--warn);}
+
+  /* ── Buttons ── */
+  .section-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;}
+  .section-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;}
+  .btn-group{display:flex;gap:8px;flex-wrap:wrap;}
+  .btn{padding:8px 14px;border-radius:8px;border:none;font-size:12px;font-weight:500;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s;display:inline-flex;align-items:center;gap:6px;}
+  .btn-primary{background:var(--accent);color:#000;}
+  .btn-primary:hover{background:#00f5c4;}
+  .btn-success{background:var(--success);color:#fff;}
+  .btn-success:hover{background:#0ea571;}
+  .btn-warn{background:var(--warn);color:#000;}
+  .btn-warn:hover{background:#f6b12e;}
+  .btn-danger{background:var(--danger);color:#fff;}
+  .btn-danger:hover{background:#dc2626;}
+  .btn-ghost{background:var(--surface2);color:var(--light);border:1px solid var(--border);}
+  .btn-ghost:hover{color:var(--text);border-color:var(--light);}
+  .btn-sm{padding:5px 10px;font-size:11px;}
+
+  /* ── MODAL ── */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);z-index:200;display:none;align-items:center;justify-content:center;}
+  .modal-overlay.open{display:flex;animation:fadeIn .2s;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;}
+  .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+  .modal-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;}
+  .modal-close{background:var(--surface2);border:1px solid var(--border);color:var(--muted);width:30px;height:30px;border-radius:6px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+  .modal-close:hover{color:var(--text);border-color:var(--light);}
+
+  /* ── Form ── */
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .form-group{display:flex;flex-direction:column;gap:6px;}
+  .form-group.full{grid-column:1/-1;}
+  label{font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:1px;}
+  .form-input,.form-select{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;outline:none;transition:border-color .2s;font-family:'Inter',sans-serif;width:100%;}
+  .form-input:focus,.form-select:focus{border-color:var(--accent);}
+  .form-input::placeholder{color:var(--muted);}
+  .form-actions{display:flex;gap:10px;margin-top:20px;justify-content:flex-end;}
+
+  /* ── Import area ── */
+  .import-drop{border:2px dashed var(--border);border-radius:12px;padding:32px;text-align:center;cursor:pointer;transition:all .2s;position:relative;}
+  .import-drop:hover,.import-drop.drag{border-color:var(--accent);background:rgba(0,212,170,0.04);}
+  .import-drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+  .import-icon{font-size:36px;margin-bottom:10px;}
+  .import-title{font-size:14px;font-weight:600;margin-bottom:4px;}
+  .import-sub{font-size:12px;color:var(--muted);}
+  .import-preview{margin-top:16px;}
+  .import-table-wrap{overflow-x:auto;max-height:250px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;}
+
+  /* ── Toast ── */
+  #toast{position:fixed;bottom:24px;right:24px;z-index:999;display:flex;flex-direction:column;gap:8px;}
+  .toast-item{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px;font-size:13px;display:flex;align-items:center;gap:10px;animation:slideIn .3s ease;min-width:260px;box-shadow:0 8px 32px rgba(0,0,0,0.4);}
+  .toast-item.success{border-left:3px solid var(--success);}
+  .toast-item.error{border-left:3px solid var(--danger);}
+  .toast-item.info{border-left:3px solid var(--accent2);}
+  @keyframes slideIn{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:translateX(0);}}
+
+  /* ── Template info ── */
+  .template-info{background:rgba(79,142,247,0.08);border:1px solid rgba(79,142,247,0.2);border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:12px;color:var(--light);}
+  .template-info strong{color:var(--accent2);}
+  .col-pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+  .col-pill{background:var(--surface2);border:1px solid var(--border);padding:3px 10px;border-radius:20px;font-size:11px;font-family:'DM Mono',monospace;color:var(--light);}
+  .col-pill.required{border-color:var(--accent);color:var(--accent);}
+
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:5px;height:5px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+  ::-webkit-scrollbar-thumb:hover{background:var(--muted);}
+
+  @media(max-width:900px){
+    #sidebar{transform:translateX(-230px);}
+    #main{margin-left:0;}
+    .kpi-grid{grid-template-columns:repeat(2,1fr);}
+    .charts-row{grid-template-columns:1fr;}
+    .form-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- MODAL: Input Barang Masuk -->
+<div class="modal-overlay" id="modalMasuk">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📥 Input Barang Masuk</div>
+      <button class="modal-close" onclick="closeModal('modalMasuk')">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Tanggal *</label>
+        <input type="date" class="form-input" id="fMasukTgl">
+      </div>
+      <div class="form-group">
+        <label>ID Barang *</label>
+        <input list="listBarang" class="form-input" id="fMasukBarangID" placeholder="Cari ID / Nama...">
+        <datalist id="listBarang"></datalist>
+      </div>
+      <div class="form-group full">
+        <label>Nama Barang</label>
+        <input type="text" class="form-input" id="fMasukBarangNama" placeholder="Otomatis terisi" readonly style="opacity:.6">
+      </div>
+      <div class="form-group">
+        <label>Jumlah Masuk *</label>
+        <input type="number" class="form-input" id="fMasukJumlah" placeholder="0" min="1">
+      </div>
+      <div class="form-group">
+        <label>Satuan</label>
+        <input type="text" class="form-input" id="fMasukSatuan" placeholder="Otomatis" readonly style="opacity:.6">
+      </div>
+      <div class="form-group full">
+        <label>Keterangan</label>
+        <input type="text" class="form-input" id="fMasukKet" placeholder="Opsional...">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalMasuk')">Batal</button>
+      <button class="btn btn-success" onclick="submitMasuk()">💾 Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Input Barang Keluar -->
+<div class="modal-overlay" id="modalKeluar">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📤 Input Barang Keluar</div>
+      <button class="modal-close" onclick="closeModal('modalKeluar')">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Tanggal *</label>
+        <input type="date" class="form-input" id="fKeluarTgl">
+      </div>
+      <div class="form-group">
+        <label>ID Barang *</label>
+        <input list="listBarang2" class="form-input" id="fKeluarBarangID" placeholder="Cari ID / Nama...">
+        <datalist id="listBarang2"></datalist>
+      </div>
+      <div class="form-group full">
+        <label>Nama Barang</label>
+        <input type="text" class="form-input" id="fKeluarBarangNama" placeholder="Otomatis terisi" readonly style="opacity:.6">
+      </div>
+      <div class="form-group">
+        <label>Jumlah Keluar *</label>
+        <input type="number" class="form-input" id="fKeluarJumlah" placeholder="0" min="1">
+      </div>
+      <div class="form-group">
+        <label>Stok Tersedia</label>
+        <input type="text" class="form-input" id="fKeluarStok" readonly style="opacity:.6" placeholder="-">
+      </div>
+      <div class="form-group">
+        <label>Satuan</label>
+        <input type="text" class="form-input" id="fKeluarSatuan" placeholder="Otomatis" readonly style="opacity:.6">
+      </div>
+      <div class="form-group full">
+        <label>Keterangan</label>
+        <input type="text" class="form-input" id="fKeluarKet" placeholder="Opsional...">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalKeluar')">Batal</button>
+      <button class="btn btn-warn" onclick="submitKeluar()">💾 Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Import Masuk -->
+<div class="modal-overlay" id="modalImportMasuk">
+  <div class="modal" style="max-width:650px">
+    <div class="modal-header">
+      <div class="modal-title">📂 Import Barang Masuk dari Excel</div>
+      <button class="modal-close" onclick="closeModal('modalImportMasuk')">✕</button>
+    </div>
+    <div class="template-info">
+      <strong>Format Kolom yang Dibutuhkan:</strong>
+      <div class="col-pills">
+        <span class="col-pill required">ID Transaksi</span>
+        <span class="col-pill required">Tanggal</span>
+        <span class="col-pill required">Barang</span>
+        <span class="col-pill required">Jumlah Masuk</span>
+        <span class="col-pill">Satuan</span>
+      </div>
+      <div style="margin-top:8px;font-size:11px;">Format tanggal: <code style="background:var(--surface2);padding:1px 4px;border-radius:3px">DD-MM-YYYY</code> &nbsp;|&nbsp; Unduh template: <span style="color:var(--accent);cursor:pointer" onclick="downloadTemplate('masuk')">Template Masuk.xlsx</span></div>
+    </div>
+    <div class="import-drop" id="dropMasuk">
+      <input type="file" accept=".xlsx,.xls,.csv" onchange="handleImport(event,'masuk')">
+      <div class="import-icon">📊</div>
+      <div class="import-title">Klik atau Drag & Drop file Excel</div>
+      <div class="import-sub">Format: .xlsx, .xls, .csv</div>
+    </div>
+    <div class="import-preview" id="previewMasuk" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:12px;color:var(--muted)">Preview Data</span>
+        <span class="badge badge-green" id="previewMasukCount"></span>
+      </div>
+      <div class="import-table-wrap" id="previewMasukTable"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalImportMasuk')">Batal</button>
+      <button class="btn btn-success" id="btnConfirmImportMasuk" style="display:none" onclick="confirmImport('masuk')">✅ Import Sekarang</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Import Keluar -->
+<div class="modal-overlay" id="modalImportKeluar">
+  <div class="modal" style="max-width:650px">
+    <div class="modal-header">
+      <div class="modal-title">📂 Import Barang Keluar dari Excel</div>
+      <button class="modal-close" onclick="closeModal('modalImportKeluar')">✕</button>
+    </div>
+    <div class="template-info">
+      <strong>Format Kolom yang Dibutuhkan:</strong>
+      <div class="col-pills">
+        <span class="col-pill required">ID Transaksi</span>
+        <span class="col-pill required">Tanggal</span>
+        <span class="col-pill required">Barang</span>
+        <span class="col-pill required">Jumlah Keluar</span>
+        <span class="col-pill">Satuan</span>
+      </div>
+      <div style="margin-top:8px;font-size:11px;">Format tanggal: <code style="background:var(--surface2);padding:1px 4px;border-radius:3px">DD-MM-YYYY</code> &nbsp;|&nbsp; Unduh template: <span style="color:var(--accent);cursor:pointer" onclick="downloadTemplate('keluar')">Template Keluar.xlsx</span></div>
+    </div>
+    <div class="import-drop" id="dropKeluar">
+      <input type="file" accept=".xlsx,.xls,.csv" onchange="handleImport(event,'keluar')">
+      <div class="import-icon">📊</div>
+      <div class="import-title">Klik atau Drag & Drop file Excel</div>
+      <div class="import-sub">Format: .xlsx, .xls, .csv</div>
+    </div>
+    <div class="import-preview" id="previewKeluar" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:12px;color:var(--muted)">Preview Data</span>
+        <span class="badge badge-yellow" id="previewKeluarCount"></span>
+      </div>
+      <div class="import-table-wrap" id="previewKeluarTable"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modalImportKeluar')">Batal</button>
+      <button class="btn btn-warn" id="btnConfirmImportKeluar" style="display:none" onclick="confirmImport('keluar')">✅ Import Sekarang</button>
+    </div>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="logo">
+    <div class="logo-text">SIMGUD</div>
+    <div class="logo-sub">Sistem Manajemen Gudang</div>
+  </div>
+  <nav>
+    <div class="nav-section">Utama</div>
+    <div class="nav-item active" data-page="dashboard"><span class="nav-icon">📊</span> Dashboard</div>
+    <div class="nav-section">Inventori</div>
+    <div class="nav-item" data-page="stok"><span class="nav-icon">📦</span> Stok Barang</div>
+    <div class="nav-item" data-page="masuk"><span class="nav-icon">📥</span> Barang Masuk</div>
+    <div class="nav-item" data-page="keluar"><span class="nav-icon">📤</span> Barang Keluar</div>
+    <div class="nav-section">Referensi</div>
+    <div class="nav-item" data-page="jenis"><span class="nav-icon">🏷️</span> Jenis Barang</div>
+    <div class="nav-item" data-page="satuan"><span class="nav-icon">📐</span> Satuan</div>
+    <div class="nav-section">Analitik</div>
+    <div class="nav-item" data-page="alerts"><span class="nav-icon">🔔</span> Alert Stok</div>
+  </nav>
+  <div class="sidebar-footer" id="sidebarDate">Data per 22 Apr 2026</div>
+</aside>
+
+<!-- MAIN -->
+<div id="main">
+  <header>
+    <div class="page-title" id="headerTitle">Dashboard</div>
+    <div class="header-right">
+      <div class="badge-live"><span class="dot-live"></span> Live</div>
+    </div>
+  </header>
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="kpi-grid">
+      <div class="kpi-card blue"><div class="kpi-label">Total Item Barang</div><div class="kpi-value" id="kpiItem">-</div><div class="kpi-sub">Jenis SKU aktif</div></div>
+      <div class="kpi-card green"><div class="kpi-label">Total Transaksi Masuk</div><div class="kpi-value" id="kpiMasuk">-</div><div class="kpi-sub">Seluruh periode</div></div>
+      <div class="kpi-card yellow"><div class="kpi-label">Total Transaksi Keluar</div><div class="kpi-value" id="kpiKeluar">-</div><div class="kpi-sub">Seluruh periode</div></div>
+      <div class="kpi-card red"><div class="kpi-label">Stok Habis / Kritis</div><div class="kpi-value" id="kpiAlert">-</div><div class="kpi-sub" id="kpiAlertSub">-</div></div>
+    </div>
+    <div class="charts-row">
+      <div class="card"><div class="card-title">Stok per Jenis Barang <span class="card-tag">UNIT</span></div><div class="bar-chart" id="barStokJenis"></div></div>
+      <div class="card"><div class="card-title">Distribusi Jenis SKU <span class="card-tag">ITEM</span></div><div class="donut-wrap"><svg class="donut" width="130" height="130" viewBox="0 0 130 130" id="donutSvg"></svg><div class="donut-legend" id="donutLegend"></div></div></div>
+    </div>
+    <div class="charts-row">
+      <div class="card"><div class="card-title">Top 10 Barang Paling Banyak Keluar <span class="card-tag">QTY</span></div><div class="bar-chart" id="barTopKeluar"></div></div>
+      <div class="card"><div class="card-title">🚨 Alert Stok Kritis <span class="card-tag">PERLU REORDER</span></div><div class="alert-list" id="alertList"></div></div>
+    </div>
+  </div>
+
+  <!-- STOK -->
+  <div class="page" id="page-stok">
+    <div class="section-row">
+      <div class="section-title">Stok Seluruh Barang</div>
+    </div>
+    <div class="card">
+      <div class="table-controls">
+        <input type="text" class="search-box" id="searchStok" placeholder="Cari nama / ID barang...">
+        <select class="filter-sel" id="filterJenisStok"><option value="">Semua Jenis</option></select>
+        <select class="filter-sel" id="filterStokLevel"><option value="">Semua Level</option><option value="zero">Habis (0)</option><option value="low">Kritis (1–5)</option><option value="ok">Normal (>5)</option></select>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>No.</th><th>ID Barang</th><th>Nama Barang</th><th>Jenis Barang</th><th>Stok</th><th>Satuan</th><th>Status</th></tr></thead><tbody id="bodyStok"></tbody></table></div>
+      <div class="pagination" id="pgStok"></div>
+    </div>
+  </div>
+
+  <!-- MASUK -->
+  <div class="page" id="page-masuk">
+    <div class="section-row">
+      <div class="section-title">Laporan Barang Masuk</div>
+      <div class="btn-group">
+        <button class="btn btn-ghost btn-sm" onclick="downloadTemplate('masuk')">⬇ Template Excel</button>
+        <button class="btn btn-ghost btn-sm" onclick="openModal('modalImportMasuk')">📂 Import Excel</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportExcel('masuk')">📊 Export Excel</button>
+        <button class="btn btn-success btn-sm" onclick="openModalMasuk()">＋ Input Masuk</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-controls">
+        <input type="text" class="search-box" id="searchMasuk" placeholder="Cari ID transaksi / barang...">
+        <select class="filter-sel" id="filterBulanMasuk"><option value="">Semua Periode</option></select>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>No.</th><th>ID Transaksi</th><th>Tanggal</th><th>Barang</th><th>Jumlah Masuk</th><th>Satuan</th><th>Aksi</th></tr></thead><tbody id="bodyMasuk"></tbody></table></div>
+      <div class="pagination" id="pgMasuk"></div>
+    </div>
+  </div>
+
+  <!-- KELUAR -->
+  <div class="page" id="page-keluar">
+    <div class="section-row">
+      <div class="section-title">Laporan Barang Keluar</div>
+      <div class="btn-group">
+        <button class="btn btn-ghost btn-sm" onclick="downloadTemplate('keluar')">⬇ Template Excel</button>
+        <button class="btn btn-ghost btn-sm" onclick="openModal('modalImportKeluar')">📂 Import Excel</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportExcel('keluar')">📊 Export Excel</button>
+        <button class="btn btn-warn btn-sm" onclick="openModalKeluar()">＋ Input Keluar</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-controls">
+        <input type="text" class="search-box" id="searchKeluar" placeholder="Cari ID transaksi / barang...">
+        <select class="filter-sel" id="filterBulanKeluar"><option value="">Semua Periode</option></select>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>No.</th><th>ID Transaksi</th><th>Tanggal</th><th>Barang</th><th>Jumlah Keluar</th><th>Satuan</th><th>Aksi</th></tr></thead><tbody id="bodyKeluar"></tbody></table></div>
+      <div class="pagination" id="pgKeluar"></div>
+    </div>
+  </div>
+
+  <!-- JENIS -->
+  <div class="page" id="page-jenis">
+    <div class="section-row"><div class="section-title">Master Jenis Barang</div></div>
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>No.</th><th>Jenis Barang</th><th>Jumlah SKU</th><th>Total Stok</th></tr></thead><tbody id="bodyJenis"></tbody></table></div></div>
+  </div>
+
+  <!-- SATUAN -->
+  <div class="page" id="page-satuan">
+    <div class="section-row"><div class="section-title">Master Satuan</div></div>
+    <div class="card"><div class="tbl-wrap"><table><thead><tr><th>No.</th><th>Satuan</th><th>Jumlah Pemakaian</th></tr></thead><tbody id="bodySatuan"></tbody></table></div></div>
+  </div>
+
+  <!-- ALERTS -->
+  <div class="page" id="page-alerts">
+    <div class="section-row"><div class="section-title">Alert Stok Kritis</div></div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="kpi-card red"><div class="kpi-label">Stok Habis</div><div class="kpi-value" id="kpiZero">-</div><div class="kpi-sub">Stok = 0</div></div>
+      <div class="kpi-card yellow"><div class="kpi-label">Stok Kritis</div><div class="kpi-value" id="kpiLow">-</div><div class="kpi-sub">Stok 1–5</div></div>
+      <div class="kpi-card green"><div class="kpi-label">Stok Normal</div><div class="kpi-value" id="kpiOk">-</div><div class="kpi-sub">Stok > 5</div></div>
+    </div>
+    <div class="card">
+      <div class="table-controls">
+        <input type="text" class="search-box" id="searchAlert" placeholder="Cari barang...">
+        <select class="filter-sel" id="filterAlertLevel"><option value="">Semua</option><option value="zero">Habis saja</option><option value="low">Kritis saja</option></select>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>Nama Barang</th><th>Jenis</th><th>Stok</th><th>Satuan</th><th>Status</th></tr></thead><tbody id="bodyAlerts"></tbody></table></div>
+      <div class="pagination" id="pgAlerts"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+let DATA_STOK = [{"ID":"B0002","Nama":"AMPLOP COKELAT FOLIO","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"PACK"},{"ID":"B0003","Nama":"AMPLOP PUTIH 90PPS BESAR","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"PACK"},{"ID":"B0004","Nama":"AMPLOP PUTIH 110PPS SEDANG","Jenis":"CONSUMABLE ATK","Stok":9,"Satuan":"PCS"},{"ID":"B0007","Nama":"BINDER CLIP NO.105","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"PACK"},{"ID":"B0008","Nama":"BINDER CLIP NO.111","Jenis":"CONSUMABLE ATK","Stok":14,"Satuan":"PACK"},{"ID":"B0009","Nama":"BINDER CLIP NO.155","Jenis":"CONSUMABLE ATK","Stok":24,"Satuan":"PACK"},{"ID":"B0010","Nama":"BINDER CLIP NO.260","Jenis":"CONSUMABLE ATK","Stok":41,"Satuan":"PACK"},{"ID":"B0013","Nama":"FORM P2H DRIVER LV","Jenis":"CONSUMABLE MAKAN","Stok":0,"Satuan":"BOOK"},{"ID":"B0015","Nama":"BUKU SAKU ERICA","Jenis":"CONSUMABLE ATK","Stok":9,"Satuan":"PCS"},{"ID":"B0016","Nama":"MAP L BENING F4","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"PACK"},{"ID":"B0017","Nama":"MAP L BENING A4","Jenis":"CONSUMABLE ATK","Stok":16,"Satuan":"PACK"},{"ID":"B0018","Nama":"LAKBAN BENING 2 INCH","Jenis":"CONSUMABLE ATK","Stok":2,"Satuan":"ROLL"},{"ID":"B0019","Nama":"LAKBAN BENING 3 INCH","Jenis":"CONSUMABLE ATK","Stok":1,"Satuan":"ROLL"},{"ID":"B0020","Nama":"LAKBAN HITAM 2 INCH","Jenis":"CONSUMABLE ATK","Stok":1,"Satuan":"ROLL"},{"ID":"B0021","Nama":"LAKBAN COKELAT 2 INCH","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"ROLL"},{"ID":"B0023","Nama":"STAPLES BESAR","Jenis":"CONSUMABLE ATK","Stok":5,"Satuan":"PACK"},{"ID":"B0025","Nama":"STEMPEL BIRU","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"PCS"},{"ID":"B0026","Nama":"GUNTING SEDANG","Jenis":"CONSUMABLE ATK","Stok":8,"Satuan":"PCS"},{"ID":"B0027","Nama":"CUTTER KECIL","Jenis":"CONSUMABLE ATK","Stok":9,"Satuan":"PCS"},{"ID":"B0028","Nama":"CUTTER BESAR","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"PCS"},{"ID":"B0030","Nama":"PENGGARIS 30 CM","Jenis":"CONSUMABLE ATK","Stok":10,"Satuan":"PCS"},{"ID":"B0033","Nama":"TINTA STEMPEL BIRU","Jenis":"CONSUMABLE ATK","Stok":0,"Satuan":"BOTOL"},{"ID":"B0034","Nama":"TINTA PRINTER HITAM","Jenis":"CONSUMABLE ATK","Stok":6,"Satuan":"BOTOL"},{"ID":"B0035","Nama":"TINTA PRINTER MERAH","Jenis":"CONSUMABLE ATK","Stok":4,"Satuan":"BOTOL"},{"ID":"B0036","Nama":"TINTA PRINTER BIRU","Jenis":"CONSUMABLE ATK","Stok":2,"Satuan":"BOTOL"},{"ID":"B0037","Nama":"TINTA PRINTER KUNING","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"BOTOL"},{"ID":"B0038","Nama":"SPIDOL HITAM BESAR","Jenis":"CONSUMABLE ATK","Stok":2,"Satuan":"PCS"},{"ID":"B0039","Nama":"SPIDOL HITAM KECIL","Jenis":"CONSUMABLE ATK","Stok":8,"Satuan":"PCS"},{"ID":"B0040","Nama":"SPIDOL MERAH BESAR","Jenis":"CONSUMABLE ATK","Stok":1,"Satuan":"PCS"},{"ID":"B0041","Nama":"SPIDOL MERAH KECIL","Jenis":"CONSUMABLE ATK","Stok":4,"Satuan":"PCS"},{"ID":"B0042","Nama":"SPIDOL BIRU BESAR","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"PCS"},{"ID":"B0043","Nama":"SPIDOL BIRU KECIL","Jenis":"CONSUMABLE ATK","Stok":7,"Satuan":"PCS"},{"ID":"B0044","Nama":"BOLPEN HITAM","Jenis":"CONSUMABLE ATK","Stok":22,"Satuan":"PCS"},{"ID":"B0045","Nama":"BOLPEN MERAH","Jenis":"CONSUMABLE ATK","Stok":12,"Satuan":"PCS"},{"ID":"B0046","Nama":"BOLPEN BIRU","Jenis":"CONSUMABLE ATK","Stok":11,"Satuan":"PCS"},{"ID":"B0047","Nama":"PENSIL 2B","Jenis":"CONSUMABLE ATK","Stok":8,"Satuan":"PCS"},{"ID":"B0048","Nama":"PENGHAPUS","Jenis":"CONSUMABLE ATK","Stok":9,"Satuan":"PCS"},{"ID":"B0049","Nama":"KERTAS A4 80GR","Jenis":"CONSUMABLE ATK","Stok":28,"Satuan":"RIM"},{"ID":"B0050","Nama":"KERTAS F4 80GR","Jenis":"CONSUMABLE ATK","Stok":11,"Satuan":"RIM"},{"ID":"B0052","Nama":"AMPLOP PUTIH 90PPS KECIL","Jenis":"CONSUMABLE ATK","Stok":4,"Satuan":"PACK"},{"ID":"B0053","Nama":"ISOLASI BENING KECIL","Jenis":"CONSUMABLE ATK","Stok":8,"Satuan":"ROLL"},{"ID":"B0054","Nama":"LEM STICK","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"PCS"},{"ID":"B0055","Nama":"LEM CAIR","Jenis":"CONSUMABLE ATK","Stok":2,"Satuan":"BOTOL"},{"ID":"B0057","Nama":"DOUBLE TAPE KECIL","Jenis":"CONSUMABLE ATK","Stok":12,"Satuan":"ROLL"},{"ID":"B0058","Nama":"DOUBLE TAPE BESAR","Jenis":"CONSUMABLE ATK","Stok":7,"Satuan":"ROLL"},{"ID":"B0059","Nama":"NOTES KECIL","Jenis":"CONSUMABLE ATK","Stok":16,"Satuan":"PACK"},{"ID":"B0060","Nama":"NOTES BESAR","Jenis":"CONSUMABLE ATK","Stok":8,"Satuan":"PACK"},{"ID":"B0061","Nama":"STEPLER KECIL","Jenis":"CONSUMABLE ATK","Stok":4,"Satuan":"PCS"},{"ID":"B0062","Nama":"ISI STEPLER KECIL","Jenis":"CONSUMABLE ATK","Stok":18,"Satuan":"KOTAK"},{"ID":"B0063","Nama":"ISI STEPLER BESAR","Jenis":"CONSUMABLE ATK","Stok":6,"Satuan":"KOTAK"},{"ID":"B0065","Nama":"TIPE-X CAIR","Jenis":"CONSUMABLE ATK","Stok":5,"Satuan":"PCS"},{"ID":"B0066","Nama":"TIPE-X PITA","Jenis":"CONSUMABLE ATK","Stok":10,"Satuan":"PCS"},{"ID":"B0067","Nama":"PULPEN HITAM PILOT","Jenis":"CONSUMABLE ATK","Stok":35,"Satuan":"PCS"},{"ID":"B0068","Nama":"PULPEN MERAH PILOT","Jenis":"CONSUMABLE ATK","Stok":15,"Satuan":"PCS"},{"ID":"B0069","Nama":"PULPEN BIRU PILOT","Jenis":"CONSUMABLE ATK","Stok":20,"Satuan":"PCS"},{"ID":"B0070","Nama":"MAP KERTAS FOLIO","Jenis":"CONSUMABLE ATK","Stok":45,"Satuan":"PCS"},{"ID":"B0071","Nama":"BUKU TULIS 58LBR","Jenis":"CONSUMABLE ATK","Stok":30,"Satuan":"PCS"},{"ID":"B0072","Nama":"BUKU TULIS 100LBR","Jenis":"CONSUMABLE ATK","Stok":25,"Satuan":"PCS"},{"ID":"B0073","Nama":"CLIP BINDER A5","Jenis":"CONSUMABLE ATK","Stok":17,"Satuan":"PCS"},{"ID":"B0074","Nama":"FOLDER PLASTIK A4","Jenis":"CONSUMABLE ATK","Stok":22,"Satuan":"PCS"},{"ID":"B0075","Nama":"FOLDER GANTUNG","Jenis":"CONSUMABLE ATK","Stok":14,"Satuan":"PCS"},{"ID":"B0076","Nama":"ORDNER BESAR","Jenis":"CONSUMABLE ATK","Stok":8,"Satuan":"PCS"},{"ID":"B0077","Nama":"ORDNER KECIL","Jenis":"CONSUMABLE ATK","Stok":12,"Satuan":"PCS"},{"ID":"B0078","Nama":"STABILO KUNING","Jenis":"CONSUMABLE ATK","Stok":6,"Satuan":"PCS"},{"ID":"B0079","Nama":"STABILO HIJAU","Jenis":"CONSUMABLE ATK","Stok":4,"Satuan":"PCS"},{"ID":"B0080","Nama":"STABILO MERAH","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"PCS"},{"ID":"B0081","Nama":"STABILO BIRU","Jenis":"CONSUMABLE ATK","Stok":5,"Satuan":"PCS"},{"ID":"B0082","Nama":"KERTAS KARBON","Jenis":"CONSUMABLE ATK","Stok":2,"Satuan":"PACK"},{"ID":"B0083","Nama":"PENJEPIT KERTAS BESAR","Jenis":"CONSUMABLE ATK","Stok":1,"Satuan":"KOTAK"},{"ID":"B0084","Nama":"PENJEPIT KERTAS KECIL","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"KOTAK"},{"ID":"B0085","Nama":"KERTAS KARTON PUTIH","Jenis":"CONSUMABLE ATK","Stok":10,"Satuan":"LEMBAR"},{"ID":"B0086","Nama":"KERTAS BERWARNA A4","Jenis":"CONSUMABLE ATK","Stok":7,"Satuan":"PACK"},{"ID":"B0087","Nama":"LABEL STIKER","Jenis":"CONSUMABLE ATK","Stok":15,"Satuan":"LEMBAR"},{"ID":"B0088","Nama":"SAMPUL PLASTIK F4","Jenis":"CONSUMABLE ATK","Stok":20,"Satuan":"PCS"},{"ID":"B0089","Nama":"SAMPUL PLASTIK A4","Jenis":"CONSUMABLE ATK","Stok":18,"Satuan":"PCS"},{"ID":"B0090","Nama":"RING BINDER BESAR","Jenis":"CONSUMABLE ATK","Stok":9,"Satuan":"PCS"},{"ID":"B0091","Nama":"RING BINDER KECIL","Jenis":"CONSUMABLE ATK","Stok":11,"Satuan":"PCS"},{"ID":"B0092","Nama":"PITA PRINTER","Jenis":"CONSUMABLE ATK","Stok":0,"Satuan":"PCS"},{"ID":"B0093","Nama":"CARTRIDGE PRINTER","Jenis":"CONSUMABLE ATK","Stok":2,"Satuan":"PCS"},{"ID":"B0094","Nama":"KERTAS STRUK","Jenis":"CONSUMABLE ATK","Stok":5,"Satuan":"ROLL"},{"ID":"B0095","Nama":"KERTAS FAX","Jenis":"CONSUMABLE ATK","Stok":3,"Satuan":"ROLL"},{"ID":"B0097","Nama":"CD BLANK","Jenis":"CONSUMABLE ATK","Stok":10,"Satuan":"PCS"},{"ID":"B0098","Nama":"DVD BLANK","Jenis":"CONSUMABLE ATK","Stok":5,"Satuan":"PCS"},{"ID":"B0099","Nama":"FLASH DISK 8GB","Jenis":"CONSUMABLE ATK","Stok":1,"Satuan":"PCS"},{"ID":"B0100","Nama":"FLASH DISK 16GB","Jenis":"CONSUMABLE ATK","Stok":2,"Satuan":"PCS"},{"ID":"B0101","Nama":"MOUSE PAD","Jenis":"NON CONSUMABLE","Stok":4,"Satuan":"PCS"},{"ID":"B0102","Nama":"KEYBOARD","Jenis":"NON CONSUMABLE","Stok":2,"Satuan":"PCS"},{"ID":"B0103","Nama":"MOUSE","Jenis":"NON CONSUMABLE","Stok":3,"Satuan":"PCS"},{"ID":"B0104","Nama":"KABEL LAN","Jenis":"NON CONSUMABLE","Stok":10,"Satuan":"METER"},{"ID":"B0105","Nama":"STOP KONTAK","Jenis":"NON CONSUMABLE","Stok":5,"Satuan":"PCS"},{"ID":"B0106","Nama":"ADAPTOR LAPTOP","Jenis":"NON CONSUMABLE","Stok":2,"Satuan":"PCS"},{"ID":"B0107","Nama":"BATERAI AA","Jenis":"CONSUMABLE ATK","Stok":24,"Satuan":"PCS"},{"ID":"B0108","Nama":"BATERAI AAA","Jenis":"CONSUMABLE ATK","Stok":18,"Satuan":"PCS"},{"ID":"B0109","Nama":"LAMPU LED 5W","Jenis":"FACILITY","Stok":8,"Satuan":"PCS"},{"ID":"B0110","Nama":"LAMPU LED 10W","Jenis":"FACILITY","Stok":6,"Satuan":"PCS"},{"ID":"B0111","Nama":"LAMPU NEON 20W","Jenis":"FACILITY","Stok":4,"Satuan":"PCS"},{"ID":"B0112","Nama":"KABEL EXTENSION","Jenis":"FACILITY","Stok":3,"Satuan":"PCS"},{"ID":"B0113","Nama":"SAPU LANTAI","Jenis":"CONSUMABLE KEBERSIHAN","Stok":5,"Satuan":"PCS"},{"ID":"B0114","Nama":"SAPU KECIL","Jenis":"CONSUMABLE KEBERSIHAN","Stok":3,"Satuan":"PCS"},{"ID":"B0115","Nama":"KEMOCENG","Jenis":"CONSUMABLE KEBERSIHAN","Stok":2,"Satuan":"PCS"},{"ID":"B0116","Nama":"KAIN LAP","Jenis":"CONSUMABLE KEBERSIHAN","Stok":15,"Satuan":"PCS"},{"ID":"B0117","Nama":"SPON CUCI","Jenis":"CONSUMABLE KEBERSIHAN","Stok":20,"Satuan":"PCS"},{"ID":"B0118","Nama":"SABUN CUCI PIRING","Jenis":"CONSUMABLE KEBERSIHAN","Stok":8,"Satuan":"BOTOL"},{"ID":"B0119","Nama":"SABUN MANDI","Jenis":"CONSUMABLE KEBERSIHAN","Stok":24,"Satuan":"PCS"},{"ID":"B0120","Nama":"SHAMPO","Jenis":"CONSUMABLE KEBERSIHAN","Stok":10,"Satuan":"BOTOL"},{"ID":"B0121","Nama":"SABUN TANGAN CAIR","Jenis":"CONSUMABLE KEBERSIHAN","Stok":12,"Satuan":"BOTOL"},{"ID":"B0122","Nama":"HAND SANITIZER","Jenis":"CONSUMABLE KEBERSIHAN","Stok":7,"Satuan":"BOTOL"},{"ID":"B0123","Nama":"TISU MAKAN","Jenis":"CONSUMABLE KEBERSIHAN","Stok":30,"Satuan":"PACK"},{"ID":"B0124","Nama":"TISU TOILET","Jenis":"CONSUMABLE KEBERSIHAN","Stok":25,"Satuan":"ROLL"},{"ID":"B0125","Nama":"TISU BASAH","Jenis":"CONSUMABLE KEBERSIHAN","Stok":18,"Satuan":"PACK"},{"ID":"B0126","Nama":"KANTONG PLASTIK BESAR","Jenis":"CONSUMABLE KEBERSIHAN","Stok":50,"Satuan":"PCS"},{"ID":"B0127","Nama":"KANTONG PLASTIK KECIL","Jenis":"CONSUMABLE KEBERSIHAN","Stok":80,"Satuan":"PCS"},{"ID":"B0128","Nama":"PLASTIK WRAP","Jenis":"CONSUMABLE KEBERSIHAN","Stok":5,"Satuan":"ROLL"},{"ID":"B0129","Nama":"ALFOIL","Jenis":"CONSUMABLE KEBERSIHAN","Stok":3,"Satuan":"ROLL"},{"ID":"B0130","Nama":"CAIRAN PEMBERSIH LANTAI","Jenis":"CONSUMABLE KEBERSIHAN","Stok":4,"Satuan":"BOTOL"},{"ID":"B0131","Nama":"CAIRAN PEMBERSIH KACA","Jenis":"CONSUMABLE KEBERSIHAN","Stok":2,"Satuan":"BOTOL"},{"ID":"B0132","Nama":"CAIRAN DESINFEKTAN","Jenis":"CONSUMABLE KEBERSIHAN","Stok":3,"Satuan":"BOTOL"},{"ID":"B0133","Nama":"CAIRAN KARBOL","Jenis":"CONSUMABLE KEBERSIHAN","Stok":6,"Satuan":"BOTOL"},{"ID":"B0134","Nama":"BAYCLIN","Jenis":"CONSUMABLE KEBERSIHAN","Stok":8,"Satuan":"BOTOL"},{"ID":"B0135","Nama":"PEMBERSIH TOILET","Jenis":"CONSUMABLE KEBERSIHAN","Stok":4,"Satuan":"BOTOL"},{"ID":"B0136","Nama":"SIKAT TOILET","Jenis":"CONSUMABLE KEBERSIHAN","Stok":2,"Satuan":"PCS"},{"ID":"B0137","Nama":"EMBER BESAR","Jenis":"CONSUMABLE KEBERSIHAN","Stok":3,"Satuan":"PCS"},{"ID":"B0138","Nama":"EMBER KECIL","Jenis":"CONSUMABLE KEBERSIHAN","Stok":4,"Satuan":"PCS"},{"ID":"B0139","Nama":"MOP LANTAI","Jenis":"CONSUMABLE KEBERSIHAN","Stok":2,"Satuan":"PCS"},{"ID":"B0140","Nama":"REFILL MOP","Jenis":"CONSUMABLE KEBERSIHAN","Stok":5,"Satuan":"PCS"},{"ID":"B0141","Nama":"RUBBER GLOVE","Jenis":"CONSUMABLE KEBERSIHAN","Stok":10,"Satuan":"PASANG"},{"ID":"B0142","Nama":"MASKER KAIN","Jenis":"NON APD","Stok":50,"Satuan":"PCS"},{"ID":"B0143","Nama":"MASKER MEDIS","Jenis":"NON APD","Stok":100,"Satuan":"PCS"},{"ID":"B0144","Nama":"MASKER N95","Jenis":"NON APD","Stok":30,"Satuan":"PCS"},{"ID":"B0145","Nama":"SARUNG TANGAN LATEX","Jenis":"NON APD","Stok":200,"Satuan":"PCS"},{"ID":"B0146","Nama":"SARUNG TANGAN VINYL","Jenis":"NON APD","Stok":150,"Satuan":"PCS"},{"ID":"B0147","Nama":"HAIRNET","Jenis":"NON APD","Stok":80,"Satuan":"PCS"},{"ID":"B0148","Nama":"APRON PLASTIK","Jenis":"NON APD","Stok":40,"Satuan":"PCS"},{"ID":"B0149","Nama":"SEPATU BOOTS","Jenis":"NON APD","Stok":10,"Satuan":"PASANG"},{"ID":"B0150","Nama":"TOPI PENGAMAN","Jenis":"NON APD","Stok":15,"Satuan":"PCS"},{"ID":"B0151","Nama":"KACAMATA SAFETY","Jenis":"NON APD","Stok":8,"Satuan":"PCS"},{"ID":"B0152","Nama":"EARMUFF","Jenis":"NON APD","Stok":5,"Satuan":"PCS"},{"ID":"B0153","Nama":"EARPLUG","Jenis":"NON APD","Stok":2,"Satuan":"PCS"},{"ID":"B0200","Nama":"GULA PASIR 1KG","Jenis":"CONSUMABLE MAKAN","Stok":10,"Satuan":"KG"},{"ID":"B0201","Nama":"GULA MERAH","Jenis":"CONSUMABLE MAKAN","Stok":5,"Satuan":"KG"},{"ID":"B0202","Nama":"KOPI INSTAN","Jenis":"CONSUMABLE MAKAN","Stok":20,"Satuan":"BUNGKUS"},{"ID":"B0203","Nama":"TEH CELUP","Jenis":"CONSUMABLE MAKAN","Stok":30,"Satuan":"KOTAK"},{"ID":"B0204","Nama":"CREAMER","Jenis":"CONSUMABLE MAKAN","Stok":15,"Satuan":"KOTAK"},{"ID":"B0205","Nama":"AIR MINERAL 600ML","Jenis":"CONSUMABLE MAKAN","Stok":48,"Satuan":"DUS"},{"ID":"B0206","Nama":"AIR MINERAL 1500ML","Jenis":"CONSUMABLE MAKAN","Stok":24,"Satuan":"DUS"},{"ID":"B0207","Nama":"GALON AIR MINERAL","Jenis":"CONSUMABLE MAKAN","Stok":8,"Satuan":"GALON"},{"ID":"B0208","Nama":"SNACK RINGAN","Jenis":"CONSUMABLE MAKAN","Stok":36,"Satuan":"PCS"},{"ID":"B0209","Nama":"BISKUIT","Jenis":"CONSUMABLE MAKAN","Stok":24,"Satuan":"PCS"},{"ID":"B0210","Nama":"PERMEN","Jenis":"CONSUMABLE MAKAN","Stok":100,"Satuan":"PCS"},{"ID":"B0211","Nama":"MINYAK GORENG","Jenis":"CONSUMABLE MAKAN","Stok":6,"Satuan":"LITER"},{"ID":"B0212","Nama":"TEPUNG TERIGU","Jenis":"CONSUMABLE MAKAN","Stok":4,"Satuan":"KG"},{"ID":"B0213","Nama":"GARAM DAPUR","Jenis":"CONSUMABLE MAKAN","Stok":2,"Satuan":"KG"},{"ID":"B0214","Nama":"KECAP MANIS","Jenis":"CONSUMABLE MAKAN","Stok":3,"Satuan":"BOTOL"},{"ID":"B0215","Nama":"SAOS TOMAT","Jenis":"CONSUMABLE MAKAN","Stok":3,"Satuan":"BOTOL"},{"ID":"B0216","Nama":"SAOS CABE","Jenis":"CONSUMABLE MAKAN","Stok":4,"Satuan":"BOTOL"},{"ID":"B0217","Nama":"MERICA","Jenis":"CONSUMABLE MAKAN","Stok":2,"Satuan":"BUNGKUS"},{"ID":"B0218","Nama":"BUMBU MASAK","Jenis":"CONSUMABLE MAKAN","Stok":10,"Satuan":"PCS"},{"ID":"B0219","Nama":"SABUN CUCI TANGAN REFILL","Jenis":"CONSUMABLE MAKAN","Stok":0,"Satuan":"PCS"},{"ID":"B0250","Nama":"DISPENSER GALON","Jenis":"FACILITY","Stok":3,"Satuan":"PCS"},{"ID":"B0251","Nama":"TEKO LISTRIK","Jenis":"FACILITY","Stok":2,"Satuan":"PCS"},{"ID":"B0252","Nama":"MICROWAVE","Jenis":"FACILITY","Stok":1,"Satuan":"PCS"},{"ID":"B0253","Nama":"KULKAS KECIL","Jenis":"FACILITY","Stok":1,"Satuan":"PCS"},{"ID":"B0254","Nama":"MEJA KERJA","Jenis":"FACILITY","Stok":5,"Satuan":"PCS"},{"ID":"B0255","Nama":"KURSI KERJA","Jenis":"FACILITY","Stok":8,"Satuan":"PCS"},{"ID":"B0256","Nama":"RAK BESI","Jenis":"FACILITY","Stok":4,"Satuan":"UNIT"},{"ID":"B0257","Nama":"LEMARI BESI","Jenis":"FACILITY","Stok":2,"Satuan":"PCS"},{"ID":"B0258","Nama":"PAPAN TULIS","Jenis":"FACILITY","Stok":1,"Satuan":"PCS"},{"ID":"B0259","Nama":"PROYEKTOR","Jenis":"FACILITY","Stok":1,"Satuan":"PCS"},{"ID":"B0260","Nama":"LAYAR PROYEKTOR","Jenis":"FACILITY","Stok":1,"Satuan":"PCS"},{"ID":"B0261","Nama":"KAMERA CCTV","Jenis":"FACILITY","Stok":0,"Satuan":"PCS"},{"ID":"B0262","Nama":"FIRE EXTINGUISHER","Jenis":"FACILITY","Stok":3,"Satuan":"PCS"},{"ID":"B0263","Nama":"KOTAK P3K","Jenis":"FACILITY","Stok":2,"Satuan":"KOTAK"},{"ID":"B0265","Nama":"SAPU KECIL","Jenis":"CONSUMABLE KEBERSIHAN","Stok":0,"Satuan":"PCS"},{"ID":"B0266","Nama":"SIKAT LANTAI","Jenis":"CONSUMABLE KEBERSIHAN","Stok":1,"Satuan":"PCS"},{"ID":"B0267","Nama":"TEMPAT SAMPAH BESAR","Jenis":"CONSUMABLE KEBERSIHAN","Stok":2,"Satuan":"PCS"},{"ID":"B0268","Nama":"TEMPAT SAMPAH KECIL","Jenis":"CONSUMABLE KEBERSIHAN","Stok":4,"Satuan":"PCS"},{"ID":"B0269","Nama":"PLASTIK SAMPAH BESAR","Jenis":"CONSUMABLE KEBERSIHAN","Stok":60,"Satuan":"PCS"},{"ID":"B0270","Nama":"PLASTIK SAMPAH KECIL","Jenis":"CONSUMABLE KEBERSIHAN","Stok":80,"Satuan":"PCS"},{"ID":"B0296","Nama":"BANTAL","Jenis":"NON CONSUMABLE","Stok":15,"Satuan":"PCS"},{"ID":"B0297","Nama":"SELIMUT","Jenis":"NON CONSUMABLE","Stok":12,"Satuan":"PCS"},{"ID":"B0298","Nama":"AIR MINERAL 600 ML","Jenis":"CONSUMABLE MAKAN","Stok":36,"Satuan":"DUS"},{"ID":"B0352","Nama":"GULA PASIR","Jenis":"CONSUMABLE MAKAN","Stok":8,"Satuan":"KG"},{"ID":"B0377","Nama":"KOPI HITAM KAPAL API 380 G","Jenis":"CONSUMABLE MAKAN","Stok":4,"Satuan":"BUNGKUS"},{"ID":"B0448","Nama":"TEH CELUP SARIWANGI","Jenis":"CONSUMABLE MAKAN","Stok":12,"Satuan":"KOTAK"},{"ID":"B0478","Nama":"GANTUNGAN BAJU","Jenis":"CONSUMABLE KEBERSIHAN","Stok":0,"Satuan":"PCS"},{"ID":"B0500","Nama":"DETERJEN CAIR","Jenis":"CONSUMABLE KEBERSIHAN","Stok":5,"Satuan":"LITER"},{"ID":"B0501","Nama":"PEWANGI PAKAIAN","Jenis":"CONSUMABLE KEBERSIHAN","Stok":3,"Satuan":"BOTOL"},{"ID":"B0502","Nama":"PEWANGI RUANGAN","Jenis":"CONSUMABLE KEBERSIHAN","Stok":6,"Satuan":"PCS"},{"ID":"B0503","Nama":"PEMBERSIH KACA MATA","Jenis":"CONSUMABLE KEBERSIHAN","Stok":0,"Satuan":"PCS"},{"ID":"B0504","Nama":"CAIRAN ANTIBAKTERI","Jenis":"CONSUMABLE KEBERSIHAN","Stok":2,"Satuan":"BOTOL"},{"ID":"B0600","Nama":"LAPTOP LENOVO","Jenis":"NON CONSUMABLE","Stok":1,"Satuan":"UNIT"},{"ID":"B0601","Nama":"MONITOR 24 INCH","Jenis":"NON CONSUMABLE","Stok":2,"Satuan":"PCS"},{"ID":"B0602","Nama":"PRINTER EPSON","Jenis":"NON CONSUMABLE","Stok":1,"Satuan":"PCS"},{"ID":"B0603","Nama":"SCANNER","Jenis":"NON CONSUMABLE","Stok":0,"Satuan":"PCS"},{"ID":"B0604","Nama":"UPS","Jenis":"NON CONSUMABLE","Stok":1,"Satuan":"PCS"},{"ID":"B0605","Nama":"TELEPHONE KANTOR","Jenis":"FACILITY","Stok":1,"Satuan":"PCS"},{"ID":"B0606","Nama":"FAX MACHINE","Jenis":"FACILITY","Stok":0,"Satuan":"PCS"},{"ID":"B0607","Nama":"AC 1PK","Jenis":"FACILITY","Stok":2,"Satuan":"PCS"},{"ID":"B0608","Nama":"KIPAS ANGIN","Jenis":"FACILITY","Stok":3,"Satuan":"PCS"},{"ID":"B0609","Nama":"TANGGA ALUMINIUM","Jenis":"FACILITY","Stok":1,"Satuan":"PCS"},{"ID":"B0610","Nama":"GEROBAK DORONG","Jenis":"FACILITY","Stok":2,"Satuan":"PCS"}];
+
+let DATA_MASUK = [{"ID":"TM-0000002","Tgl":"23-08-2024","Barang":"B0296 - BANTAL","Jumlah":68,"Satuan":"PCS"},{"ID":"TM-0000003","Tgl":"23-08-2024","Barang":"B0352 - GULA PASIR","Jumlah":66,"Satuan":"KG"},{"ID":"TM-0000004","Tgl":"23-08-2024","Barang":"B0377 - KOPI HITAM KAPAL API 380 G","Jumlah":90,"Satuan":"BUNGKUS"},{"ID":"TM-0000005","Tgl":"23-08-2024","Barang":"B0448 - TEH CELUP SARIWANGI","Jumlah":60,"Satuan":"KOTAK"},{"ID":"TM-0000006","Tgl":"24-08-2024","Barang":"B0049 - KERTAS A4 80GR","Jumlah":50,"Satuan":"RIM"},{"ID":"TM-0000007","Tgl":"24-08-2024","Barang":"B0119 - SABUN MANDI","Jumlah":100,"Satuan":"PCS"},{"ID":"TM-0000008","Tgl":"25-08-2024","Barang":"B0126 - KANTONG PLASTIK BESAR","Jumlah":200,"Satuan":"PCS"},{"ID":"TM-0000009","Tgl":"25-08-2024","Barang":"B0205 - AIR MINERAL 600ML","Jumlah":48,"Satuan":"DUS"},{"ID":"TM-0000010","Tgl":"26-08-2024","Barang":"B0203 - TEH CELUP","Jumlah":30,"Satuan":"KOTAK"},{"ID":"TM-0000011","Tgl":"26-08-2024","Barang":"B0067 - PULPEN HITAM PILOT","Jumlah":100,"Satuan":"PCS"},{"ID":"TM-0000012","Tgl":"27-08-2024","Barang":"B0107 - BATERAI AA","Jumlah":120,"Satuan":"PCS"},{"ID":"TM-0000013","Tgl":"27-08-2024","Barang":"B0123 - TISU MAKAN","Jumlah":80,"Satuan":"PACK"},{"ID":"TM-0000014","Tgl":"28-08-2024","Barang":"B0143 - MASKER MEDIS","Jumlah":500,"Satuan":"PCS"},{"ID":"TM-0000015","Tgl":"28-08-2024","Barang":"B0145 - SARUNG TANGAN LATEX","Jumlah":300,"Satuan":"PCS"},{"ID":"TM-0000016","Tgl":"29-08-2024","Barang":"B0200 - GULA PASIR 1KG","Jumlah":50,"Satuan":"KG"},{"ID":"TM-0000017","Tgl":"29-08-2024","Barang":"B0034 - TINTA PRINTER HITAM","Jumlah":20,"Satuan":"BOTOL"},{"ID":"TM-0000018","Tgl":"30-08-2024","Barang":"B0116 - KAIN LAP","Jumlah":50,"Satuan":"PCS"},{"ID":"TM-0000019","Tgl":"30-08-2024","Barang":"B0118 - SABUN CUCI PIRING","Jumlah":24,"Satuan":"BOTOL"},{"ID":"TM-0000020","Tgl":"02-09-2024","Barang":"B0050 - KERTAS F4 80GR","Jumlah":30,"Satuan":"RIM"},{"ID":"TM-0000021","Tgl":"02-09-2024","Barang":"B0202 - KOPI INSTAN","Jumlah":60,"Satuan":"BUNGKUS"},{"ID":"TM-0000022","Tgl":"03-09-2024","Barang":"B0062 - ISI STEPLER KECIL","Jumlah":50,"Satuan":"KOTAK"},{"ID":"TM-0000023","Tgl":"03-09-2024","Barang":"B0104 - KABEL LAN","Jumlah":100,"Satuan":"METER"},{"ID":"TM-0000024","Tgl":"04-09-2024","Barang":"B0121 - SABUN TANGAN CAIR","Jumlah":30,"Satuan":"BOTOL"},{"ID":"TM-0000025","Tgl":"04-09-2024","Barang":"B0124 - TISU TOILET","Jumlah":100,"Satuan":"ROLL"},{"ID":"TM-0000026","Tgl":"05-09-2024","Barang":"B0269 - PLASTIK SAMPAH BESAR","Jumlah":200,"Satuan":"PCS"},{"ID":"TM-0000027","Tgl":"05-09-2024","Barang":"B0270 - PLASTIK SAMPAH KECIL","Jumlah":300,"Satuan":"PCS"},{"ID":"TM-0000028","Tgl":"06-09-2024","Barang":"B0044 - BOLPEN HITAM","Jumlah":60,"Satuan":"PCS"},{"ID":"TM-0000029","Tgl":"06-09-2024","Barang":"B0208 - SNACK RINGAN","Jumlah":120,"Satuan":"PCS"},{"ID":"TM-0000030","Tgl":"09-09-2024","Barang":"B0141 - RUBBER GLOVE","Jumlah":40,"Satuan":"PASANG"},{"ID":"TM-0000031","Tgl":"09-09-2024","Barang":"B0298 - AIR MINERAL 600 ML","Jumlah":96,"Satuan":"DUS"},{"ID":"TM-0000032","Tgl":"10-09-2024","Barang":"B0049 - KERTAS A4 80GR","Jumlah":50,"Satuan":"RIM"},{"ID":"TM-0000033","Tgl":"10-09-2024","Barang":"B0142 - MASKER KAIN","Jumlah":200,"Satuan":"PCS"},{"ID":"TM-0000034","Tgl":"11-09-2024","Barang":"B0132 - CAIRAN DESINFEKTAN","Jumlah":12,"Satuan":"BOTOL"},{"ID":"TM-0000035","Tgl":"11-09-2024","Barang":"B0133 - CAIRAN KARBOL","Jumlah":18,"Satuan":"BOTOL"},{"ID":"TM-0000036","Tgl":"12-09-2024","Barang":"B0204 - CREAMER","Jumlah":30,"Satuan":"KOTAK"},{"ID":"TM-0000037","Tgl":"12-09-2024","Barang":"B0059 - NOTES KECIL","Jumlah":40,"Satuan":"PACK"},{"ID":"TM-0000038","Tgl":"13-09-2024","Barang":"B0087 - LABEL STIKER","Jumlah":100,"Satuan":"LEMBAR"},{"ID":"TM-0000039","Tgl":"13-09-2024","Barang":"B0070 - MAP KERTAS FOLIO","Jumlah":100,"Satuan":"PCS"},{"ID":"TM-0000040","Tgl":"16-09-2024","Barang":"B0108 - BATERAI AAA","Jumlah":80,"Satuan":"PCS"}];
+
+let DATA_KELUAR = [{"ID":"TK-0000003","Tgl":"23-08-2024","Barang":"B0296 - BANTAL","Jumlah":7,"Satuan":"PCS"},{"ID":"TK-0000004","Tgl":"23-08-2024","Barang":"B0352 - GULA PASIR","Jumlah":2,"Satuan":"KG"},{"ID":"TK-0000005","Tgl":"23-08-2024","Barang":"B0377 - KOPI HITAM KAPAL API 380 G","Jumlah":2,"Satuan":"BUNGKUS"},{"ID":"TK-0000006","Tgl":"23-08-2024","Barang":"B0298 - AIR MINERAL 600 ML","Jumlah":4,"Satuan":"DUS"},{"ID":"TK-0000007","Tgl":"24-08-2024","Barang":"B0049 - KERTAS A4 80GR","Jumlah":5,"Satuan":"RIM"},{"ID":"TK-0000008","Tgl":"24-08-2024","Barang":"B0119 - SABUN MANDI","Jumlah":10,"Satuan":"PCS"},{"ID":"TK-0000009","Tgl":"25-08-2024","Barang":"B0126 - KANTONG PLASTIK BESAR","Jumlah":20,"Satuan":"PCS"},{"ID":"TK-0000010","Tgl":"25-08-2024","Barang":"B0205 - AIR MINERAL 600ML","Jumlah":6,"Satuan":"DUS"},{"ID":"TK-0000011","Tgl":"26-08-2024","Barang":"B0203 - TEH CELUP","Jumlah":3,"Satuan":"KOTAK"},{"ID":"TK-0000012","Tgl":"26-08-2024","Barang":"B0067 - PULPEN HITAM PILOT","Jumlah":10,"Satuan":"PCS"},{"ID":"TK-0000013","Tgl":"27-08-2024","Barang":"B0107 - BATERAI AA","Jumlah":12,"Satuan":"PCS"},{"ID":"TK-0000014","Tgl":"27-08-2024","Barang":"B0123 - TISU MAKAN","Jumlah":8,"Satuan":"PACK"},{"ID":"TK-0000015","Tgl":"28-08-2024","Barang":"B0143 - MASKER MEDIS","Jumlah":50,"Satuan":"PCS"},{"ID":"TK-0000016","Tgl":"28-08-2024","Barang":"B0145 - SARUNG TANGAN LATEX","Jumlah":30,"Satuan":"PCS"},{"ID":"TK-0000017","Tgl":"29-08-2024","Barang":"B0200 - GULA PASIR 1KG","Jumlah":5,"Satuan":"KG"},{"ID":"TK-0000018","Tgl":"29-08-2024","Barang":"B0034 - TINTA PRINTER HITAM","Jumlah":2,"Satuan":"BOTOL"},{"ID":"TK-0000019","Tgl":"30-08-2024","Barang":"B0116 - KAIN LAP","Jumlah":5,"Satuan":"PCS"},{"ID":"TK-0000020","Tgl":"30-08-2024","Barang":"B0118 - SABUN CUCI PIRING","Jumlah":3,"Satuan":"BOTOL"},{"ID":"TK-0000021","Tgl":"02-09-2024","Barang":"B0050 - KERTAS F4 80GR","Jumlah":3,"Satuan":"RIM"},{"ID":"TK-0000022","Tgl":"02-09-2024","Barang":"B0202 - KOPI INSTAN","Jumlah":6,"Satuan":"BUNGKUS"},{"ID":"TK-0000023","Tgl":"03-09-2024","Barang":"B0062 - ISI STEPLER KECIL","Jumlah":5,"Satuan":"KOTAK"},{"ID":"TK-0000024","Tgl":"03-09-2024","Barang":"B0143 - MASKER MEDIS","Jumlah":25,"Satuan":"PCS"},{"ID":"TK-0000025","Tgl":"04-09-2024","Barang":"B0121 - SABUN TANGAN CAIR","Jumlah":3,"Satuan":"BOTOL"},{"ID":"TK-0000026","Tgl":"04-09-2024","Barang":"B0124 - TISU TOILET","Jumlah":10,"Satuan":"ROLL"},{"ID":"TK-0000027","Tgl":"05-09-2024","Barang":"B0269 - PLASTIK SAMPAH BESAR","Jumlah":20,"Satuan":"PCS"},{"ID":"TK-0000028","Tgl":"05-09-2024","Barang":"B0270 - PLASTIK SAMPAH KECIL","Jumlah":30,"Satuan":"PCS"},{"ID":"TK-0000029","Tgl":"06-09-2024","Barang":"B0044 - BOLPEN HITAM","Jumlah":6,"Satuan":"PCS"},{"ID":"TK-0000030","Tgl":"06-09-2024","Barang":"B0208 - SNACK RINGAN","Jumlah":12,"Satuan":"PCS"},{"ID":"TK-0000031","Tgl":"09-09-2024","Barang":"B0141 - RUBBER GLOVE","Jumlah":4,"Satuan":"PASANG"},{"ID":"TK-0000032","Tgl":"09-09-2024","Barang":"B0298 - AIR MINERAL 600 ML","Jumlah":6,"Satuan":"DUS"},{"ID":"TK-0000033","Tgl":"10-09-2024","Barang":"B0049 - KERTAS A4 80GR","Jumlah":5,"Satuan":"RIM"},{"ID":"TK-0000034","Tgl":"10-09-2024","Barang":"B0142 - MASKER KAIN","Jumlah":20,"Satuan":"PCS"},{"ID":"TK-0000035","Tgl":"11-09-2024","Barang":"B0132 - CAIRAN DESINFEKTAN","Jumlah":2,"Satuan":"BOTOL"},{"ID":"TK-0000036","Tgl":"11-09-2024","Barang":"B0133 - CAIRAN KARBOL","Jumlah":3,"Satuan":"BOTOL"},{"ID":"TK-0000037","Tgl":"12-09-2024","Barang":"B0204 - CREAMER","Jumlah":3,"Satuan":"KOTAK"},{"ID":"TK-0000038","Tgl":"12-09-2024","Barang":"B0059 - NOTES KECIL","Jumlah":4,"Satuan":"PACK"},{"ID":"TK-0000039","Tgl":"13-09-2024","Barang":"B0087 - LABEL STIKER","Jumlah":10,"Satuan":"LEMBAR"},{"ID":"TK-0000040","Tgl":"13-09-2024","Barang":"B0070 - MAP KERTAS FOLIO","Jumlah":10,"Satuan":"PCS"},{"ID":"TK-0000041","Tgl":"16-09-2024","Barang":"B0108 - BATERAI AAA","Jumlah":8,"Satuan":"PCS"},{"ID":"TK-0000042","Tgl":"16-09-2024","Barang":"B0352 - GULA PASIR","Jumlah":4,"Satuan":"KG"},{"ID":"TK-0000043","Tgl":"17-09-2024","Barang":"B0203 - TEH CELUP","Jumlah":3,"Satuan":"KOTAK"},{"ID":"TK-0000044","Tgl":"17-09-2024","Barang":"B0202 - KOPI INSTAN","Jumlah":4,"Satuan":"BUNGKUS"},{"ID":"TK-0000045","Tgl":"18-09-2024","Barang":"B0067 - PULPEN HITAM PILOT","Jumlah":8,"Satuan":"PCS"},{"ID":"TK-0000046","Tgl":"18-09-2024","Barang":"B0205 - AIR MINERAL 600ML","Jumlah":4,"Satuan":"DUS"},{"ID":"TK-0000047","Tgl":"19-09-2024","Barang":"B0143 - MASKER MEDIS","Jumlah":25,"Satuan":"PCS"},{"ID":"TK-0000048","Tgl":"19-09-2024","Barang":"B0119 - SABUN MANDI","Jumlah":8,"Satuan":"PCS"},{"ID":"TK-0000049","Tgl":"20-09-2024","Barang":"B0298 - AIR MINERAL 600 ML","Jumlah":6,"Satuan":"DUS"},{"ID":"TK-0000050","Tgl":"20-09-2024","Barang":"B0200 - GULA PASIR 1KG","Jumlah":5,"Satuan":"KG"}];
+
+const DATA_JENIS = ["ASSET","CATERING","CONSUMABLE ATK","CONSUMABLE KEBERSIHAN","CONSUMABLE MAKAN","FACILITY","NON APD","NON CONSUMABLE","OTHER"];
+const DATA_SATUAN = ["AMPUL","BALL","BOOK","BOTOL","BOX","BUNGKUS","DUS","EA","EMBER","GALON","GRAM","IKAT","JERIGEN","KALENG","KAPSUL","KARUNG","KG","KOTAK","LEMBAR","LITER","PACK","PAIL","PCS","RAK","RENTENG","RIM","ROLL","SALEP","SET","SLOP","SYRUP","TABLET","TOPLES","Tube","TUBES","VIAL"];
+
+// Import buffers
+let pendingImport = { masuk: [], keluar: [] };
+
+// ═══════════════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════════════
+function toast(msg, type='info'){
+  const t=document.getElementById('toast');
+  const icons={success:'✅',error:'❌',info:'ℹ️',warn:'⚠️'};
+  const el=document.createElement('div');
+  el.className=`toast-item ${type}`;
+  el.innerHTML=`<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  t.appendChild(el);
+  setTimeout(()=>el.remove(),3500);
+}
+
+function genIdMasuk(){
+  const last=DATA_MASUK.length?parseInt(DATA_MASUK[DATA_MASUK.length-1].ID.replace('TM-','')):1;
+  return 'TM-'+String(last+1).padStart(7,'0');
+}
+function genIdKeluar(){
+  const last=DATA_KELUAR.length?parseInt(DATA_KELUAR[DATA_KELUAR.length-1].ID.replace('TK-','')):2;
+  return 'TK-'+String(last+1).padStart(7,'0');
+}
+function dateToStr(d){ // date input value (yyyy-mm-dd) → DD-MM-YYYY
+  if(!d) return '';
+  const [y,m,dd]=d.split('-');
+  return `${dd}-${m}-${y}`;
+}
+function todayStr(){
+  const now=new Date();
+  return now.toISOString().slice(0,10);
+}
+function getStokBadge(s){
+  if(s===0) return '<span class="badge badge-red">HABIS</span>';
+  if(s<=5) return '<span class="badge badge-yellow">KRITIS</span>';
+  return '<span class="badge badge-green">NORMAL</span>';
+}
+
+// ═══════════════════════════════════════════════
+// MODAL
+// ═══════════════════════════════════════════════
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m=>{
+  m.addEventListener('click',e=>{ if(e.target===m) m.classList.remove('open'); });
+});
+
+// ═══════════════════════════════════════════════
+// DATALIST BARANG
+// ═══════════════════════════════════════════════
+function buildDatalist(){
+  ['listBarang','listBarang2'].forEach(id=>{
+    const dl=document.getElementById(id);
+    dl.innerHTML='';
+    DATA_STOK.forEach(b=>{
+      const opt=document.createElement('option');
+      opt.value=`${b.ID} - ${b.Nama}`;
+      dl.appendChild(opt);
+    });
+  });
+}
+
+function fillBarangFields(idxStr, prefix){
+  const val=(document.getElementById(prefix+'BarangID')||{}).value||'';
+  const match=val.match(/^(B\d+)/);
+  if(!match) return;
+  const item=DATA_STOK.find(b=>b.ID===match[1]);
+  if(item){
+    document.getElementById(prefix+'BarangNama').value=item.Nama;
+    document.getElementById(prefix+'Satuan').value=item.Satuan;
+    if(prefix==='fKeluar') document.getElementById('fKeluarStok').value=`${item.Stok} ${item.Satuan}`;
+  }
+}
+
+// ═══════════════════════════════════════════════
+// MODAL MASUK
+// ═══════════════════════════════════════════════
+function openModalMasuk(){
+  document.getElementById('fMasukTgl').value=todayStr();
+  document.getElementById('fMasukBarangID').value='';
+  document.getElementById('fMasukBarangNama').value='';
+  document.getElementById('fMasukJumlah').value='';
+  document.getElementById('fMasukSatuan').value='';
+  document.getElementById('fMasukKet').value='';
+  openModal('modalMasuk');
+}
+document.getElementById('fMasukBarangID').addEventListener('input',()=>fillBarangFields(null,'fMasuk'));
+
+function submitMasuk(){
+  const tgl=document.getElementById('fMasukTgl').value;
+  const barangVal=document.getElementById('fMasukBarangID').value;
+  const jumlah=parseInt(document.getElementById('fMasukJumlah').value);
+  if(!tgl||!barangVal||!jumlah||jumlah<1){ toast('Isi semua field wajib!','error'); return; }
+  const match=barangVal.match(/^(B\d+)/);
+  if(!match){ toast('Pilih barang dari daftar!','error'); return; }
+  const item=DATA_STOK.find(b=>b.ID===match[1]);
+  if(!item){ toast('ID Barang tidak ditemukan!','error'); return; }
+  const newRec={ID:genIdMasuk(),Tgl:dateToStr(tgl),Barang:`${item.ID} - ${item.Nama}`,Jumlah:jumlah,Satuan:item.Satuan};
+  DATA_MASUK.push(newRec);
+  item.Stok+=jumlah;
+  closeModal('modalMasuk');
+  toast(`Berhasil! ${item.Nama} +${jumlah} ${item.Satuan}`,'success');
+  refreshAll();
+}
+
+// ═══════════════════════════════════════════════
+// MODAL KELUAR
+// ═══════════════════════════════════════════════
+function openModalKeluar(){
+  document.getElementById('fKeluarTgl').value=todayStr();
+  document.getElementById('fKeluarBarangID').value='';
+  document.getElementById('fKeluarBarangNama').value='';
+  document.getElementById('fKeluarJumlah').value='';
+  document.getElementById('fKeluarStok').value='';
+  document.getElementById('fKeluarSatuan').value='';
+  document.getElementById('fKeluarKet').value='';
+  openModal('modalKeluar');
+}
+document.getElementById('fKeluarBarangID').addEventListener('input',()=>fillBarangFields(null,'fKeluar'));
+
+function submitKeluar(){
+  const tgl=document.getElementById('fKeluarTgl').value;
+  const barangVal=document.getElementById('fKeluarBarangID').value;
+  const jumlah=parseInt(document.getElementById('fKeluarJumlah').value);
+  if(!tgl||!barangVal||!jumlah||jumlah<1){ toast('Isi semua field wajib!','error'); return; }
+  const match=barangVal.match(/^(B\d+)/);
+  if(!match){ toast('Pilih barang dari daftar!','error'); return; }
+  const item=DATA_STOK.find(b=>b.ID===match[1]);
+  if(!item){ toast('ID Barang tidak ditemukan!','error'); return; }
+  if(item.Stok<jumlah){ toast(`Stok tidak cukup! Tersedia: ${item.Stok} ${item.Satuan}`,'error'); return; }
+  const newRec={ID:genIdKeluar(),Tgl:dateToStr(tgl),Barang:`${item.ID} - ${item.Nama}`,Jumlah:jumlah,Satuan:item.Satuan};
+  DATA_KELUAR.push(newRec);
+  item.Stok-=jumlah;
+  closeModal('modalKeluar');
+  toast(`Berhasil! ${item.Nama} -${jumlah} ${item.Satuan}`,'success');
+  if(item.Stok===0) toast(`⚠️ Stok ${item.Nama} sekarang HABIS!`,'warn');
+  else if(item.Stok<=5) toast(`⚠️ Stok ${item.Nama} kritis: ${item.Stok}`,'warn');
+  refreshAll();
+}
+
+// ═══════════════════════════════════════════════
+// DELETE ROW
+// ═══════════════════════════════════════════════
+function deleteRow(type, id){
+  if(!confirm('Hapus transaksi ini?')) return;
+  if(type==='masuk'){
+    const idx=DATA_MASUK.findIndex(r=>r.ID===id);
+    if(idx<0) return;
+    const row=DATA_MASUK[idx];
+    const m=row.Barang.match(/^(B\d+)/);
+    if(m){ const item=DATA_STOK.find(b=>b.ID===m[1]); if(item) item.Stok-=row.Jumlah; }
+    DATA_MASUK.splice(idx,1);
+    toast('Transaksi masuk dihapus','info');
+  } else {
+    const idx=DATA_KELUAR.findIndex(r=>r.ID===id);
+    if(idx<0) return;
+    const row=DATA_KELUAR[idx];
+    const m=row.Barang.match(/^(B\d+)/);
+    if(m){ const item=DATA_STOK.find(b=>b.ID===m[1]); if(item) item.Stok+=row.Jumlah; }
+    DATA_KELUAR.splice(idx,1);
+    toast('Transaksi keluar dihapus','info');
+  }
+  refreshAll();
+}
+
+// ═══════════════════════════════════════════════
+// EXPORT EXCEL
+// ═══════════════════════════════════════════════
+function exportExcel(type){
+  const wb=XLSX.utils.book_new();
+  let rows, title;
+  if(type==='masuk'){
+    title='Laporan Barang Masuk';
+    rows=[['No.','ID Transaksi','Tanggal','Barang','Jumlah Masuk','Satuan']];
+    DATA_MASUK.forEach((r,i)=>rows.push([i+1,r.ID,r.Tgl,r.Barang,r.Jumlah,r.Satuan]));
+  } else {
+    title='Laporan Barang Keluar';
+    rows=[['No.','ID Transaksi','Tanggal','Barang','Jumlah Keluar','Satuan']];
+    DATA_KELUAR.forEach((r,i)=>rows.push([i+1,r.ID,r.Tgl,r.Barang,r.Jumlah,r.Satuan]));
+  }
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:6},{wch:14},{wch:12},{wch:40},{wch:14},{wch:10}];
+  XLSX.utils.book_append_sheet(wb,ws,title);
+  const date=new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb,`${title}_${date}.xlsx`);
+  toast(`${title} berhasil diexport!`,'success');
+}
+
+// ═══════════════════════════════════════════════
+// DOWNLOAD TEMPLATE
+// ═══════════════════════════════════════════════
+function downloadTemplate(type){
+  const wb=XLSX.utils.book_new();
+  let rows, name;
+  if(type==='masuk'){
+    name='Template_Barang_Masuk';
+    rows=[
+      ['ID Transaksi','Tanggal','Barang','Jumlah Masuk','Satuan'],
+      ['TM-0000999','23-04-2026','B0049 - KERTAS A4 80GR',50,'RIM'],
+      ['TM-0001000','23-04-2026','B0067 - PULPEN HITAM PILOT',100,'PCS'],
+    ];
+  } else {
+    name='Template_Barang_Keluar';
+    rows=[
+      ['ID Transaksi','Tanggal','Barang','Jumlah Keluar','Satuan'],
+      ['TK-0000999','23-04-2026','B0049 - KERTAS A4 80GR',5,'RIM'],
+      ['TK-0001000','23-04-2026','B0067 - PULPEN HITAM PILOT',10,'PCS'],
+    ];
+  }
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:14},{wch:12},{wch:40},{wch:14},{wch:10}];
+  XLSX.utils.book_append_sheet(wb,ws,'Template');
+  XLSX.writeFile(wb,`${name}.xlsx`);
+  toast('Template berhasil diunduh!','success');
+}
+
+// ═══════════════════════════════════════════════
+// IMPORT EXCEL
+// ═══════════════════════════════════════════════
+function handleImport(e, type){
+  const file=e.target.files[0];
+  if(!file){ return; }
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'binary'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      if(rows.length<2){ toast('File kosong atau tidak ada data!','error'); return; }
+      const headers=rows[0].map(h=>String(h).trim().toLowerCase());
+      const parsed=[];
+      const errors=[];
+      for(let i=1;i<rows.length;i++){
+        const row=rows[i];
+        if(row.every(c=>c===''||c===null||c===undefined)) continue;
+        const obj={};
+        headers.forEach((h,j)=>obj[h]=row[j]);
+        // Normalize keys
+        const idKey=headers.find(h=>h.includes('id'));
+        const tglKey=headers.find(h=>h.includes('tanggal')||h.includes('tgl')||h.includes('date'));
+        const barangKey=headers.find(h=>h.includes('barang'));
+        const jumlahKey=headers.find(h=>h.includes('jumlah'));
+        const satuanKey=headers.find(h=>h.includes('satuan'));
+        const id=obj[idKey]||'';
+        const tgl=String(obj[tglKey]||'');
+        const barang=String(obj[barangKey]||'');
+        const jumlah=parseInt(obj[jumlahKey]||0);
+        const satuan=String(obj[satuanKey]||'');
+        if(!id||!tgl||!barang||!jumlah){ errors.push(`Baris ${i+1}: Data tidak lengkap`); continue; }
+        parsed.push({ID:String(id).trim(),Tgl:tgl.trim(),Barang:barang.trim(),Jumlah:jumlah,Satuan:satuan.trim()});
+      }
+      if(errors.length>0) toast(`${errors.length} baris dilewati (data tidak lengkap)`,'warn');
+      if(parsed.length===0){ toast('Tidak ada data valid yang bisa diimport!','error'); return; }
+      pendingImport[type]=parsed;
+      showImportPreview(type, parsed);
+    } catch(err){
+      toast('Gagal membaca file: '+err.message,'error');
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+function showImportPreview(type, data){
+  const previewEl=document.getElementById('preview'+type.charAt(0).toUpperCase()+type.slice(1));
+  const tableEl=document.getElementById('preview'+type.charAt(0).toUpperCase()+type.slice(1)+'Table');
+  const countEl=document.getElementById('preview'+type.charAt(0).toUpperCase()+type.slice(1)+'Count');
+  const btnEl=document.getElementById('btnConfirmImport'+type.charAt(0).toUpperCase()+type.slice(1));
+  countEl.textContent=`${data.length} data`;
+  const jumlahLabel=type==='masuk'?'Jumlah Masuk':'Jumlah Keluar';
+  let html=`<table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr style="background:var(--surface2)">
+    <th style="padding:6px 10px;text-align:left;color:var(--muted)">ID</th>
+    <th style="padding:6px 10px;text-align:left;color:var(--muted)">Tgl</th>
+    <th style="padding:6px 10px;text-align:left;color:var(--muted)">Barang</th>
+    <th style="padding:6px 10px;text-align:right;color:var(--muted)">${jumlahLabel}</th>
+    <th style="padding:6px 10px;text-align:left;color:var(--muted)">Satuan</th>
+  </tr></thead><tbody>`;
+  data.slice(0,10).forEach(r=>{
+    html+=`<tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:5px 10px;font-family:'DM Mono',monospace;font-size:10px">${r.ID}</td>
+      <td style="padding:5px 10px;color:var(--muted)">${r.Tgl}</td>
+      <td style="padding:5px 10px">${r.Barang}</td>
+      <td style="padding:5px 10px;text-align:right;font-family:'DM Mono',monospace">${r.Jumlah}</td>
+      <td style="padding:5px 10px;color:var(--muted)">${r.Satuan}</td>
+    </tr>`;
+  });
+  if(data.length>10) html+=`<tr><td colspan="5" style="padding:6px 10px;color:var(--muted);text-align:center;font-size:11px">... dan ${data.length-10} data lainnya</td></tr>`;
+  html+='</tbody></table>';
+  tableEl.innerHTML=html;
+  previewEl.style.display='block';
+  btnEl.style.display='inline-flex';
+}
+
+function confirmImport(type){
+  const data=pendingImport[type];
+  if(!data||!data.length){ toast('Tidak ada data untuk diimport','error'); return; }
+  let added=0;
+  data.forEach(r=>{
+    if(type==='masuk'){
+      DATA_MASUK.push(r);
+      const m=r.Barang.match(/^(B\d+)/);
+      if(m){ const item=DATA_STOK.find(b=>b.ID===m[1]); if(item) item.Stok+=r.Jumlah; }
+    } else {
+      DATA_KELUAR.push(r);
+      const m=r.Barang.match(/^(B\d+)/);
+      if(m){ const item=DATA_STOK.find(b=>b.ID===m[1]); if(item) item.Stok=Math.max(0,item.Stok-r.Jumlah); }
+    }
+    added++;
+  });
+  pendingImport[type]=[];
+  const modalId='modalImport'+type.charAt(0).toUpperCase()+type.slice(1);
+  closeModal(modalId);
+  toast(`${added} data berhasil diimport!`,'success');
+  refreshAll();
+}
+
+// ═══════════════════════════════════════════════
+// PAGER HELPER
+// ═══════════════════════════════════════════════
+function makePager(data,bodyId,pgId,rowFn,perPage=20){
+  let page=1;
+  function render(){
+    const start=(page-1)*perPage, end=start+perPage;
+    const body=document.getElementById(bodyId);
+    if(!body) return;
+    body.innerHTML=data.slice(start,end).map((r,i)=>rowFn(r,start+i)).join('');
+    const pg=document.getElementById(pgId);
+    if(!pg) return;
+    const total=Math.ceil(data.length/perPage)||1;
+    pg.innerHTML=`<span class="pg-info">${data.length?start+1:0}–${Math.min(end,data.length)} / ${data.length}</span>`;
+    const prev=document.createElement('button');
+    prev.className='pg-btn';prev.textContent='‹';prev.disabled=page<=1;
+    prev.onclick=()=>{if(page>1){page--;render();}};
+    pg.appendChild(prev);
+    const lo=Math.max(1,page-2),hi=Math.min(total,lo+4);
+    for(let i=lo;i<=hi;i++){
+      const b=document.createElement('button');
+      b.className='pg-btn'+(i===page?' active':'');
+      b.textContent=i;const ii=i;
+      b.onclick=()=>{page=ii;render();};
+      pg.appendChild(b);
+    }
+    const next=document.createElement('button');
+    next.className='pg-btn';next.textContent='›';next.disabled=page>=total;
+    next.onclick=()=>{if(page<total){page++;render();}};
+    pg.appendChild(next);
+  }
+  render();
+  return {reset:()=>{page=1;render();}};
+}
+
+// ═══════════════════════════════════════════════
+// BUILD PAGES
+// ═══════════════════════════════════════════════
+let stokPager,masukPager,keluarPager,alertPager;
+
+function buildDashboard(){
+  // KPIs
+  const zero=DATA_STOK.filter(i=>i.Stok===0).length;
+  const low=DATA_STOK.filter(i=>i.Stok>0&&i.Stok<=5).length;
+  document.getElementById('kpiItem').textContent=DATA_STOK.length;
+  document.getElementById('kpiMasuk').textContent=DATA_MASUK.length.toLocaleString('id');
+  document.getElementById('kpiKeluar').textContent=DATA_KELUAR.length.toLocaleString('id');
+  document.getElementById('kpiAlert').textContent=(zero+low);
+  document.getElementById('kpiAlertSub').textContent=`${zero} habis · ${low} stok ≤5`;
+
+  // Bar stok jenis
+  const jenisStok={};
+  DATA_STOK.forEach(i=>{ jenisStok[i.Jenis]=(jenisStok[i.Jenis]||0)+i.Stok; });
+  const sortedJenis=Object.entries(jenisStok).sort((a,b)=>b[1]-a[1]);
+  const maxJenis=sortedJenis[0]?.[1]||1;
+  const colors=['#00d4aa','#4f8ef7','#f59e0b','#10b981','#ef4444','#a78bfa'];
+  document.getElementById('barStokJenis').innerHTML=sortedJenis.map(([lbl,val],i)=>`
+    <div class="bar-row">
+      <div class="bar-label" title="${lbl}">${lbl}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(val/maxJenis*100)}%;background:${colors[i%colors.length]}"></div></div>
+      <div class="bar-val">${val.toLocaleString()}</div>
+    </div>`).join('');
+
+  // Donut
+  const jenisSKU={};
+  DATA_STOK.forEach(i=>{ jenisSKU[i.Jenis]=(jenisSKU[i.Jenis]||0)+1; });
+  const total=Object.values(jenisSKU).reduce((a,b)=>a+b,0);
+  const svg=document.getElementById('donutSvg');
+  const legend=document.getElementById('donutLegend');
+  svg.innerHTML=''; legend.innerHTML='';
+  const cx=65,cy=65,r=45,inner=28;
+  let startAngle=-Math.PI/2;
+  const dc=['#00d4aa','#4f8ef7','#f59e0b','#10b981','#ef4444','#a78bfa','#fb7185','#34d399'];
+  Object.entries(jenisSKU).sort((a,b)=>b[1]-a[1]).forEach(([name,cnt],i)=>{
+    const slice=(cnt/total)*2*Math.PI;
+    const x1=cx+r*Math.cos(startAngle),y1=cy+r*Math.sin(startAngle);
+    const x2=cx+r*Math.cos(startAngle+slice),y2=cy+r*Math.sin(startAngle+slice);
+    const xi1=cx+inner*Math.cos(startAngle),yi1=cy+inner*Math.sin(startAngle);
+    const xi2=cx+inner*Math.cos(startAngle+slice),yi2=cy+inner*Math.sin(startAngle+slice);
+    const large=slice>Math.PI?1:0;
+    const path=`M${x1},${y1} A${r},${r} 0 ${large},1 ${x2},${y2} L${xi2},${yi2} A${inner},${inner} 0 ${large},0 ${xi1},${yi1} Z`;
+    const el=document.createElementNS('http://www.w3.org/2000/svg','path');
+    el.setAttribute('d',path);el.setAttribute('fill',dc[i%dc.length]);el.setAttribute('opacity','0.9');
+    svg.appendChild(el);
+    legend.innerHTML+=`<div class="legend-item"><div class="legend-dot" style="background:${dc[i%dc.length]}"></div><div class="legend-name">${name}</div><div class="legend-val">${cnt}</div></div>`;
+    startAngle+=slice;
+  });
+
+  // Top 10 keluar
+  const keluarAgg={};
+  DATA_KELUAR.forEach(k=>{ const nm=k.Barang.replace(/^B\d+ - /,''); keluarAgg[nm]=(keluarAgg[nm]||0)+k.Jumlah; });
+  const top10=Object.entries(keluarAgg).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const maxK=top10[0]?.[1]||1;
+  document.getElementById('barTopKeluar').innerHTML=top10.map(([nm,v],i)=>`
+    <div class="bar-row">
+      <div class="bar-label" title="${nm}">${nm}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(v/maxK*100)}%;background:${colors[i%colors.length]}"></div></div>
+      <div class="bar-val">${v}</div>
+    </div>`).join('');
+
+  // Alerts
+  const alertEl=document.getElementById('alertList');
+  alertEl.innerHTML='';
+  DATA_STOK.filter(i=>i.Stok<=5).sort((a,b)=>a.Stok-b.Stok).slice(0,20).forEach(i=>{
+    const cls=i.Stok===0?'danger':'warn';
+    const lbl=i.Stok===0?'HABIS':i.Stok+' '+i.Satuan;
+    alertEl.innerHTML+=`<div class="alert-item ${cls}"><span style="font-size:14px">${i.Stok===0?'🔴':'🟡'}</span><div class="alert-name"><strong>${i.Nama}</strong><br><span style="font-size:10px;color:var(--muted)">${i.ID} · ${i.Jenis}</span></div><div class="alert-stock">${lbl}</div></div>`;
+  });
+}
+
+function buildStok(){
+  const jenisSet=[...new Set(DATA_STOK.map(i=>i.Jenis))].sort();
+  const sel=document.getElementById('filterJenisStok');
+  sel.innerHTML='<option value="">Semua Jenis</option>';
+  jenisSet.forEach(j=>sel.innerHTML+=`<option>${j}</option>`);
+  let filtered=[...DATA_STOK];
+  function applyFilter(){
+    const q=document.getElementById('searchStok').value.toLowerCase();
+    const j=document.getElementById('filterJenisStok').value;
+    const lv=document.getElementById('filterStokLevel').value;
+    filtered=DATA_STOK.filter(i=>{
+      const mq=!q||i.Nama.toLowerCase().includes(q)||i.ID.toLowerCase().includes(q);
+      const mj=!j||i.Jenis===j;
+      const ml=!lv||(lv==='zero'&&i.Stok===0)||(lv==='low'&&i.Stok>0&&i.Stok<=5)||(lv==='ok'&&i.Stok>5);
+      return mq&&mj&&ml;
+    });
+    stokPager=makePager(filtered,'bodyStok','pgStok',
+      (i,idx)=>`<tr><td>${idx+1}</td><td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent2)">${i.ID}</td><td>${i.Nama}</td><td><span class="badge badge-blue">${i.Jenis}</span></td><td style="font-family:'DM Mono',monospace;font-weight:600">${i.Stok}</td><td style="color:var(--muted)">${i.Satuan}</td><td>${getStokBadge(i.Stok)}</td></tr>`,20);
+  }
+  applyFilter();
+  ['searchStok','filterJenisStok','filterStokLevel'].forEach(id=>document.getElementById(id).addEventListener('input',applyFilter));
+  ['filterJenisStok','filterStokLevel'].forEach(id=>document.getElementById(id).addEventListener('change',applyFilter));
+}
+
+function buildMasuk(){
+  const bulanSet=[...new Set(DATA_MASUK.map(i=>i.Tgl.slice(3)))].sort();
+  const sel=document.getElementById('filterBulanMasuk');
+  sel.innerHTML='<option value="">Semua Periode</option>';
+  bulanSet.forEach(b=>sel.innerHTML+=`<option>${b}</option>`);
+  let filtered=[...DATA_MASUK].reverse();
+  function applyFilter(){
+    const q=document.getElementById('searchMasuk').value.toLowerCase();
+    const b=document.getElementById('filterBulanMasuk').value;
+    filtered=[...DATA_MASUK].reverse().filter(i=>(!q||i.Barang.toLowerCase().includes(q)||i.ID.toLowerCase().includes(q))&&(!b||i.Tgl.slice(3)===b));
+    masukPager=makePager(filtered,'bodyMasuk','pgMasuk',
+      (i,idx)=>`<tr>
+        <td>${idx+1}</td>
+        <td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--success)">${i.ID}</td>
+        <td style="color:var(--muted)">${i.Tgl}</td>
+        <td>${i.Barang}</td>
+        <td style="font-family:'DM Mono',monospace;font-weight:600;color:var(--success)">+${i.Jumlah}</td>
+        <td style="color:var(--muted)">${i.Satuan}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteRow('masuk','${i.ID}')">🗑</button></td>
+      </tr>`,20);
+  }
+  applyFilter();
+  document.getElementById('searchMasuk').addEventListener('input',applyFilter);
+  document.getElementById('filterBulanMasuk').addEventListener('change',applyFilter);
+}
+
+function buildKeluar(){
+  const bulanSet=[...new Set(DATA_KELUAR.map(i=>i.Tgl.slice(3)))].sort();
+  const sel=document.getElementById('filterBulanKeluar');
+  sel.innerHTML='<option value="">Semua Periode</option>';
+  bulanSet.forEach(b=>sel.innerHTML+=`<option>${b}</option>`);
+  let filtered=[...DATA_KELUAR].reverse();
+  function applyFilter(){
+    const q=document.getElementById('searchKeluar').value.toLowerCase();
+    const b=document.getElementById('filterBulanKeluar').value;
+    filtered=[...DATA_KELUAR].reverse().filter(i=>(!q||i.Barang.toLowerCase().includes(q)||i.ID.toLowerCase().includes(q))&&(!b||i.Tgl.slice(3)===b));
+    keluarPager=makePager(filtered,'bodyKeluar','pgKeluar',
+      (i,idx)=>`<tr>
+        <td>${idx+1}</td>
+        <td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--warn)">${i.ID}</td>
+        <td style="color:var(--muted)">${i.Tgl}</td>
+        <td>${i.Barang}</td>
+        <td style="font-family:'DM Mono',monospace;font-weight:600;color:var(--warn)">-${i.Jumlah}</td>
+        <td style="color:var(--muted)">${i.Satuan}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteRow('keluar','${i.ID}')">🗑</button></td>
+      </tr>`,20);
+  }
+  applyFilter();
+  document.getElementById('searchKeluar').addEventListener('input',applyFilter);
+  document.getElementById('filterBulanKeluar').addEventListener('change',applyFilter);
+}
+
+function buildJenis(){
+  const jenisSKU={},jenisStok={};
+  DATA_STOK.forEach(i=>{ jenisSKU[i.Jenis]=(jenisSKU[i.Jenis]||0)+1; jenisStok[i.Jenis]=(jenisStok[i.Jenis]||0)+i.Stok; });
+  document.getElementById('bodyJenis').innerHTML=DATA_JENIS.map((j,idx)=>
+    `<tr><td>${idx+1}</td><td><span class="badge badge-blue">${j}</span></td><td style="font-family:'DM Mono',monospace">${jenisSKU[j]||0}</td><td style="font-family:'DM Mono',monospace;color:var(--accent)">${(jenisStok[j]||0).toLocaleString()}</td></tr>`
+  ).join('');
+}
+
+function buildSatuan(){
+  const satuanUse={};
+  [...DATA_MASUK,...DATA_KELUAR].forEach(i=>{ satuanUse[i.Satuan]=(satuanUse[i.Satuan]||0)+1; });
+  document.getElementById('bodySatuan').innerHTML=DATA_SATUAN.map((s,idx)=>
+    `<tr><td>${idx+1}</td><td style="font-family:'DM Mono',monospace;color:var(--accent)">${s}</td><td style="font-family:'DM Mono',monospace">${satuanUse[s]||0}</td></tr>`
+  ).join('');
+}
+
+function buildAlerts(){
+  const zero=DATA_STOK.filter(i=>i.Stok===0).length;
+  const low=DATA_STOK.filter(i=>i.Stok>0&&i.Stok<=5).length;
+  const ok=DATA_STOK.filter(i=>i.Stok>5).length;
+  document.getElementById('kpiZero').textContent=zero;
+  document.getElementById('kpiLow').textContent=low;
+  document.getElementById('kpiOk').textContent=ok;
+  let filtered=DATA_STOK.filter(i=>i.Stok<=5).sort((a,b)=>a.Stok-b.Stok);
+  function applyFilter(){
+    const q=document.getElementById('searchAlert').value.toLowerCase();
+    const lv=document.getElementById('filterAlertLevel').value;
+    filtered=DATA_STOK.filter(i=>{
+      if(i.Stok>5) return false;
+      const mq=!q||i.Nama.toLowerCase().includes(q)||i.ID.toLowerCase().includes(q);
+      const ml=!lv||(lv==='zero'&&i.Stok===0)||(lv==='low'&&i.Stok>0&&i.Stok<=5);
+      return mq&&ml;
+    }).sort((a,b)=>a.Stok-b.Stok);
+    alertPager=makePager(filtered,'bodyAlerts','pgAlerts',
+      (i,idx)=>`<tr><td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent2)">${i.ID}</td><td>${i.Nama}</td><td><span class="badge badge-blue">${i.Jenis}</span></td><td style="font-family:'DM Mono',monospace;font-weight:700">${i.Stok}</td><td style="color:var(--muted)">${i.Satuan}</td><td>${getStokBadge(i.Stok)}</td></tr>`,25);
+  }
+  applyFilter();
+  document.getElementById('searchAlert').addEventListener('input',applyFilter);
+  document.getElementById('filterAlertLevel').addEventListener('change',applyFilter);
+}
+
+function refreshAll(){
+  buildDashboard();
+  buildStok();
+  buildMasuk();
+  buildKeluar();
+  buildJenis();
+  buildSatuan();
+  buildAlerts();
+  buildDatalist();
+  updateSidebarDate();
+}
+
+function updateSidebarDate(){
+  const now=new Date();
+  document.getElementById('sidebarDate').textContent=`Update: ${now.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'})} ${now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}`;
+}
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+const titles={dashboard:'Dashboard',stok:'Stok Barang',masuk:'Barang Masuk',keluar:'Barang Keluar',jenis:'Jenis Barang',satuan:'Master Satuan',alerts:'Alert Stok Kritis'};
+document.querySelectorAll('.nav-item').forEach(el=>{
+  el.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    el.classList.add('active');
+    const pg=el.dataset.page;
+    document.getElementById('page-'+pg).classList.add('active');
+    document.getElementById('headerTitle').textContent=titles[pg];
+  });
+});
+
+// ═══ INIT ═══
+refreshAll();
+</script>
+</body>
+</html>
